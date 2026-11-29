@@ -26,9 +26,9 @@ run.sh → app/main.py
 |---|---|---|
 | Settings and their validation | `core/config.py` | one schema (`FIELDS`); docs/CONFIGURATION.md is generated from it |
 | Long operations (build, upload, install, AI turn) | `core/jobs.py` `JobManager` | lanes: one build, one upload, one install, one AI turn, two tool jobs; resources (ports, `project:<id>` locks) never overlap, so a build waits for its project's upload; cancel kills the process group; time limits; bounded history |
-| Projects: create, open, rename, duplicate, delete, import, recent, current | `projects/manager.py` | metadata in each project's `.mcode/project.json` |
+| Projects: create, open, rename, duplicate, delete, import, recent, current; each platform's default project (`default_for`) | `projects/manager.py` | metadata in each project's `.mcode/project.json`; a new project's files come only from `projects/templates.py`, never from another project (only *Duplicate* copies) |
 | File access inside a project | `projects/files.py` | the project is a hard boundary (`resolve`) |
-| Which boards exist | `projects/boards.py` | only tool-defined IDs |
+| Which boards exist; each platform's default board | `projects/boards.py` (`DEFAULT_BOARDS`) | only tool-defined IDs |
 | Finding tools | `toolchains/detect.py` | read-only; cached |
 | Commands for build/clean/test/check/upload | `toolchains/backends.py` | one class per toolchain |
 | Running builds | `toolchains/builds.py` | the AI's builds come here too |

@@ -144,6 +144,12 @@ def match_device(project: Project, device: Device) -> Check:
     if device.kind == "bridge":
         return Check("match", False, f"{device.bridge} adapter: mCode cannot see which board is "
                      f"behind it. Make sure it is your {board.name}.", "warning")
+    if device.family == "stm32":
+        if board.platform != "stm32":
+            return Check("match", False, f"{device.short_port} is an STM32 ST-LINK; the project "
+                         f"is for {board.name}.")
+        return Check("match", False, f"An STM32 Nucleo's ST-LINK: mCode cannot see which Nucleo "
+                     f"it is. Make sure it is your {board.name}.", "warning")
     return Check("match", False, f"Unknown USB serial device ({device.vid}:{device.pid}). Make "
                  f"sure it is your {board.name}.", "warning")
 
@@ -404,6 +410,13 @@ def _parser(job: Job, line: str) -> None:
 
 
 _UPLOAD_PROBLEMS = [
+    # OpenOCD (STM32 Nucleo through its ST-LINK): the raw USB device, not the serial port.
+    ("LIBUSB_ERROR_ACCESS", "No permission to use the ST-LINK over USB. Install PlatformIO's "
+                            "udev rules once (Toolchains › STM32 in mCode's docs), then replug "
+                            "the board."),
+    ("unable to connect to the target", "The ST-LINK could not reach the STM32. Check that the "
+                                        "board is a Nucleo with its ST-LINK jumpers on, then "
+                                        "replug it."),
     ("Failed to connect to ESP32", "The board did not answer. Hold BOOT, press RESET (or replug "
                                    "while holding BOOT), then try again."),
     ("Wrong boot mode detected", "The board is not in download mode. Hold BOOT while it "

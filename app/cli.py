@@ -25,6 +25,7 @@ import threading
 import time
 
 from .projects import boards
+from .projects.model import ProjectError
 
 
 def _studio(hardware=True, ai=True):
@@ -54,9 +55,11 @@ def main(argv) -> int:
     parser = argparse.ArgumentParser(prog="mcode cli", description="mCode Studio from a terminal")
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("projects")
-    new = sub.add_parser("new")
-    new.add_argument("name")
-    new.add_argument("--board", required=True)
+    new = sub.add_parser("new", help="new project: --board, or --platform for its default")
+    new.add_argument("name", nargs="?", default="", help="default: a suggested name")
+    new.add_argument("--board", default="")
+    new.add_argument("--platform", default="", choices=[""] + list(boards.PLATFORMS),
+                     help="the platform's default project (board and tool)")
     new.add_argument("--tool", default="")
     new.add_argument("--framework", default="")
     sub.add_parser("boards")
@@ -116,7 +119,16 @@ def _run(studio, args) -> int:
         print(f"(folder: {studio.projects.root})")
         return 0
     if command == "new":
-        project = studio.projects.create(args.name, args.board, args.tool, args.framework)
+        board, tool, framework = args.board, args.tool, args.framework
+        if not board:
+            if not args.platform:
+                raise ProjectError("Give --board, or --platform for its default project.")
+            default = studio.projects.default_for(args.platform, studio.devices.board_ids()
+                                                  if studio.devices else [])
+            board, tool, framework = default["board_id"], default["toolchain"], \
+                default["framework"]
+        project = studio.projects.create(args.name or studio.projects.suggest_name(board), board,
+                                         tool, framework)
         print(f"created {project.name} in {project.path}")
         for need in studio.builds.requirements(project):
             print(f"needs: {need['label']} ({need['fix']})")

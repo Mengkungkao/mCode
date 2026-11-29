@@ -1,8 +1,8 @@
 {
   "id": "mcode",
   "name": "mCode Studio",
-  "version": "0.3.0",
-  "description": "AI embedded development: talk to Claude, build and flash ESP32 and Arduino boards",
+  "version": "0.4.0",
+  "description": "AI embedded development: talk to Claude, build and flash ESP32, Arduino, Pico and STM32 boards",
   "entrypoint": "run.sh",
   "icon": "assets/icon.png",
   "min_os_version": "1.4.0",

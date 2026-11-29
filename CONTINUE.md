@@ -5,13 +5,66 @@ embedded development studio, in `/home/meng/mCode` as an mFruit OS app (id
 `mcode`), Whisplay-first (second brief: "Whisplay HAT First UI/UX Redesign"),
 with a desktop IDE for HDMI. mFruit OS itself is not changed. The owner
 commits and pushes; commit bodies are dot points with **no co-author or agent
-lines**. Repository `github.com/Mengkungkao/mCode`; 0.2.0 is committed
-(`3009a81`). 0.3.0 is in the working tree, not committed (see the first
+lines**. Repository `github.com/Mengkungkao/mCode`; 0.3.0 is committed
+(`b84956f`). 0.4.0 is in the working tree, not committed (see the first
 session below).
 
 Read first: [docs/IMPLEMENTATION_REPORT.md](docs/IMPLEMENTATION_REPORT.md)
 (inspection, decisions, plan), then [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 Evidence: [docs/records/2026-11-27-dev-machine.md](docs/records/2026-11-27-dev-machine.md).
+
+## Session 2026-11-30 (default projects for every platform, STM32 → 0.4.0)
+
+Owner's report: creating a new project "copies the previous one", so Claude
+spends a long time reading 1000 lines before writing the new firmware; asked
+for a default project for ESP32, Arduino, Pi Pico and STM32. **Not
+committed**; manifest and `app.VERSION` are 0.4.0, so pushing publishes
+v0.4.0 (then the Fruit Store pin in MFruitOS `config/catalog.json`, still
+0.3.0, follows by catalogue sync). Evidence:
+[record](docs/records/2026-11-30-default-projects-stm32.md).
+
+The copy was **not reproduced**: every *New project* path writes only
+`templates.files_for` into a new folder with a new id; only *Duplicate* and
+*Import (copy)* copy. Likely cause: asking the AI Engineer for something new
+inside a big project (Claude works in the open project). Boards .130/.248
+were unreachable, so the owner's projects were not inspected; ask the owner
+how that project was made if it happens again.
+
+Done:
+- `boards.DEFAULT_BOARDS` + `ProjectManager.default_for(platform,
+  connected)`: board = identified connected board → last project's board
+  and tool on that platform → catalogue default; files always from the
+  templates. `DeviceManager.board_ids()` (USB-ID or esptool-identified).
+- LCD: *2 · Board* starts with **Default project** ("board · tool"), which
+  goes straight to *Creating project…*; *AI menu* has *New project*.
+  Desktop/phone wizard opens on the default (`GET /api/boards/defaults`),
+  an empty name takes the suggestion (server side); dashboard has an STM32
+  button; an empty AI conversation offers *Start a new project*. `cli new
+  --platform P` (name optional).
+- **STM32** platform: Nucleo-F401RE/F411RE/F446RE/L476RG/G431RB, PlatformIO
+  `ststm32` Arduino only, flasher `stlink` (OpenOCD). ST-LINK USB IDs →
+  kind `stlink`, family `stm32` (no board id); flash check warns for an
+  STM32 project, refuses others; OpenOCD hints (`LIBUSB_ERROR_ACCESS` →
+  udev rules; "unable to connect to the target"). Arduino CLI STM32 core not
+  offered (STM32CubeProgrammer). Blue/Black Pill left out: an ST-LINK V2
+  dongle has no serial port and the flash flow needs one.
+- Fixed (found by the new PlatformIO board-ID check): ESP32-H2 offered
+  PlatformIO but espressif32 8.0.0 has no H2 board; suggested name for
+  Generic C/C++ contained "/" and was refused.
+- Tests 218 → 231; `bash tools/check.sh` passes (11 checks). STM32 default
+  project built and host-tested through `./run.sh cli` on the dev machine
+  (scratch PlatformIO folder; the owner's `~/.platformio` untouched).
+
+Next:
+1. Review and commit (suggested subject `feat: mCode Studio 0.4.0, default
+   project for every platform and STM32 Nucleo boards`), push → v0.4.0.
+2. On a board with a Nucleo: install PlatformIO's udev rules
+   ([Toolchains › STM32](docs/TOOLCHAINS.md#stm32)), first build (1.5 GB
+   download, check SD space), flash, serial monitor on the ST-LINK port;
+   confirm the OpenOCD hint texts.
+3. LCD check of *Default project* and *AI menu › New project*.
+4. Possible follow-ups: Blue Pill / Black Pill (flashing without a serial
+   port), Pico W / Pico 2 (needs the earlephilhower core).
 
 ## Session 2026-11-28 (later: AI Engineer like Claude Code in VS Code → 0.3.0)
 

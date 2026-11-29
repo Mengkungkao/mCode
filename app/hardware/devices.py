@@ -45,8 +45,8 @@ class Device:
     serial: str = ""
     driver: str = ""
     bridge: str = ""
-    kind: str = "cdc"                   # bridge | native-esp | arduino | pico | cdc
-    family: str = ""                    # esp32 | avr | sam | rp2040 | ""
+    kind: str = "cdc"                   # bridge | native-esp | arduino | pico | stlink | cdc
+    family: str = ""                    # esp32 | avr | sam | rp2040 | stm32 | ""
     board_id: str = ""                  # only when the USB ID names one board
     board_names: List[str] = field(default_factory=list)   # from installed cores
     chip: str = ""                      # from esptool, when the user ran "Identify"
@@ -80,6 +80,8 @@ class Device:
             return "ESP32 with built-in USB (chip not identified yet)"
         if self.kind == "bridge":
             return f"{self.bridge} adapter: the board behind it is unknown"
+        if self.kind == "stlink":
+            return f"{self.name}: which STM32 board is not known"
         return self.product or "USB serial device"
 
     def to_dict(self) -> dict:
@@ -323,6 +325,19 @@ class DeviceManager:
         if len(devices) == 1:
             return devices[0]
         return None
+
+    def board_ids(self) -> List[str]:
+        """Catalogue ids of the connected boards mCode has identified: by a USB ID that
+        names one board (an Uno, a Pico) or by esptool's chip detection. Shared IDs
+        (bridges, ESP32 USB-Serial/JTAG, ST-LINK) name no board and add nothing."""
+        out: List[str] = []
+        for device in self.list():
+            board = boards.get(device.board_id) if device.board_id else None
+            if board is None and device.chip:
+                board = boards.for_esp_family(usbids.chip_family(device.chip))
+            if board is not None and board.id not in out:
+                out.append(board.id)
+        return out
 
     def select(self, device: Device, project=None) -> None:
         choices = dict(self.state.get("device_choice", {}) or {})

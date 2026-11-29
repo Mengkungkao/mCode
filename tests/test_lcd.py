@@ -8,6 +8,7 @@ footer comes from the same table as its handlers.
 from __future__ import annotations
 
 import os
+import time
 import unittest
 
 from mfruit_sdk.keys import DOWN, UP, KeyEvent
@@ -111,9 +112,10 @@ class NavigationTests(LcdCase):
         self.assertEqual(self.top(), "NewPlatformScreen")
         self.hold()                                       # ESP32
         self.assertEqual(self.top(), "NewBoardScreen")
-        self.next(2)
+        self.next(3)                                      # past "Default project"
         self.hold()                                       # ESP32-S3
         self.assertEqual(self.top(), "NewFrameworkScreen")
+        self.assertEqual(self.ui.top().board_id, "esp32-s3")
         self.hold()                                       # first option
         self.assertEqual(self.top(), "NewNameScreen")
         self.ui.top().create()
@@ -307,8 +309,26 @@ class OtherChipTests(LcdCase):
 
     def test_wizard_lists_the_connected_chip_first(self):
         self.ui.push(s.NewBoardScreen(self.ui, "esp32"))
-        first = self.ui.top().items()[0]
-        self.assertEqual((first.label, first.subtitle), ("ESP32-C5", "connected now"))
+        items = self.ui.top().items()
+        self.assertEqual((items[0].label, items[0].subtitle),
+                         ("Default project", "ESP32-C5 · Arduino CLI"))
+        self.assertEqual((items[1].label, items[1].subtitle), ("ESP32-C5", "connected now"))
+
+    def test_default_project_is_created_in_two_presses(self):
+        """Platform → "Default project": a fresh starter for the connected board."""
+        self.ui.push(s.NewPlatformScreen(self.ui))
+        self.hold()                                       # ESP32
+        self.assertEqual(self.top(), "NewBoardScreen")
+        self.hold()                                       # Default project
+        self.assertEqual(self.top(), "CreatingScreen")
+        screen = self.ui.top()
+        deadline = time.time() + 10                       # enter() creates it on a thread
+        while not screen.done and time.time() < deadline:
+            time.sleep(0.02)
+        self.assertTrue(screen.done)
+        self.assertIsNotNone(screen.project, screen.error)
+        self.assertEqual(screen.project.board_id, "esp32-c5")
+        self.assertEqual(screen.project.name, "ESP32-C5 project")
 
 
 class BoardSettingsScreenTests(LcdCase):

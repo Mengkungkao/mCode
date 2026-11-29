@@ -13,6 +13,7 @@ import unittest
 import zipfile
 
 from app.lcd import qr
+from app.projects import boards
 from app.web.server import WebServer
 
 from .helpers import FAKE_ARDUINO_CLI, TempCase, write_script
@@ -423,6 +424,25 @@ class ApiTests(WebCase):
         self.assertIn("src/main.c", [h["path"] for h in hits["hits"]])
         status, exported, response = self.request("GET", f"/api/project/{pid}/export")
         self.assertEqual(response.getheader("Content-Type"), "application/zip")
+
+    def test_default_projects_and_suggested_names(self):
+        status, data, _ = self.request("GET", "/api/boards/defaults")
+        self.assertEqual(status, 200, data)
+        self.assertEqual(set(data["defaults"]), set(boards.PLATFORMS))
+        stm32 = data["defaults"]["stm32"]
+        self.assertEqual((stm32["board_id"], stm32["toolchain"], stm32["framework"]),
+                         ("nucleo-f401re", "platformio", "arduino"))
+        status, data, _ = self.request("GET", "/api/boards")
+        self.assertIn("STM32", data["platforms"].values())
+        for _ in range(2):                                # no name: the suggested, free one
+            status, made, _ = self.request("POST", "/api/projects/create", {
+                "name": " ", "board_id": "nucleo-f401re", "toolchain": "platformio",
+                "framework": "arduino"})
+            self.assertEqual(status, 200, made)
+        names = {p.name for p in self.studio_.projects.list()}
+        self.assertTrue({"Nucleo-F401RE project", "Nucleo-F401RE project 2"} <= names)
+        status, data, _ = self.request("GET", "/api/boards/defaults")
+        self.assertEqual(data["defaults"]["stm32"]["reason"], "recent")
 
     def test_delete_needs_the_name(self):
         _, data, _ = self.request("POST", "/api/projects/create", {"name": "Gone", "board_id": "uno"})

@@ -30,9 +30,10 @@ class CatalogueTests(unittest.TestCase):
                 self.assertEqual(board.flasher, "esptool")
                 self.assertTrue(board.idf_target)
 
-    def test_official_platformio_has_no_arduino_for_c6_h2(self):
-        for board_id in ("esp32-c6", "esp32-h2"):
-            self.assertEqual(boards.get(board_id).frameworks("platformio"), ["espidf"])
+    def test_official_platformio_has_no_arduino_for_c6_and_no_h2(self):
+        self.assertEqual(boards.get("esp32-c6").frameworks("platformio"), ["espidf"])
+        # espressif32 8.0.0 has no ESP32-H2 board (found 2026-11-30 by the check below).
+        self.assertEqual(boards.get("esp32-h2").toolchains, ["arduino-cli", "esp-idf"])
 
     def test_esp32_c5_offers_only_what_its_tools_define(self):
         board = boards.get("esp32-c5")
@@ -42,6 +43,39 @@ class CatalogueTests(unittest.TestCase):
         self.assertIn("303a:1001", board.usb_ids)
         self.assertIs(boards.find_by_idf_target("esp32c5"), board)
         self.assertIs(boards.find_by_fqbn("esp32:esp32:esp32c5:CDCOnBoot=cdc"), board)
+
+    def test_stm32_boards_are_platformio_nucleos_with_an_stlink(self):
+        from app.hardware import usbids
+        stm32 = boards.for_platform("stm32")
+        self.assertGreaterEqual(len(stm32), 4)
+        for board in stm32:
+            self.assertEqual(board.toolchains, ["platformio"], board.id)
+            self.assertEqual(board.frameworks("platformio"), ["arduino"], board.id)
+            self.assertEqual((board.pio_platform, board.flasher), ("ststm32", "stlink"), board.id)
+            self.assertFalse(board.fqbn, board.id)        # no STM32CubeProgrammer uploads
+            for usb_id in board.usb_ids:
+                known = usbids.NATIVE[usb_id]
+                self.assertEqual((known.kind, known.family, known.board), ("stlink", "stm32", ""))
+
+    def test_every_platform_has_a_default_board(self):
+        self.assertEqual(set(boards.DEFAULT_BOARDS), set(boards.PLATFORMS))
+        for platform, board_id in boards.DEFAULT_BOARDS.items():
+            self.assertEqual(boards.get(board_id).platform, platform)
+
+    def test_platformio_boards_exist_in_installed_platforms(self):
+        """Every catalogue PlatformIO board whose platform is installed here exists in it."""
+        core = os.environ.get("PLATFORMIO_CORE_DIR") or os.path.expanduser("~/.platformio")
+        checked, missing = 0, []
+        for board in boards.BOARDS:
+            folder = os.path.join(core, "platforms", board.pio_platform, "boards")
+            if not board.pio_board or not os.path.isdir(folder):
+                continue
+            checked += 1
+            if not os.path.isfile(os.path.join(folder, board.pio_board + ".json")):
+                missing.append(f"{board.id}: {board.pio_platform}/{board.pio_board}")
+        self.assertEqual(missing, [])
+        if not checked:
+            self.skipTest("no PlatformIO platform installed here (nothing to compare against)")
 
     def test_fqbns_match_installed_cores(self):
         """Every catalogue FQBN whose core is installed on this machine exists in it."""
@@ -89,6 +123,20 @@ class TemplateTests(TempCase):
         self.assertIn("ARDUINO_USB_CDC_ON_BOOT=1", parser.get("env:esp32-s3-devkitc-1", "build_flags"))
         self.assertEqual(parser.get("env:native", "platform"), "native")
 
+    def test_stm32_default_project_is_a_platformio_nucleo_project(self):
+        project = Project(path=os.path.join(self.tmp, "nucleo"), name="Nucleo", platform="stm32",
+                          board_id="nucleo-f401re", toolchain="platformio", framework="arduino",
+                          pio_env="nucleo_f401re")
+        out = templates.files_for(project)
+        parser = configparser.ConfigParser(interpolation=None)
+        parser.read_string(out["platformio.ini"])
+        self.assertEqual(parser.get("env:nucleo_f401re", "platform"), "ststm32")
+        self.assertEqual(parser.get("env:nucleo_f401re", "board"), "nucleo_f401re")
+        self.assertEqual(parser.get("env:nucleo_f401re", "framework"), "arduino")
+        self.assertFalse(parser.has_option("env:nucleo_f401re", "build_flags"))
+        self.assertEqual(parser.get("env:native", "platform"), "native")
+        self.assertIn("#ifdef LED_BUILTIN", out["src/main.cpp"])
+
     def test_starter_firmware_assumes_no_pins(self):
         project = Project(path=os.path.join(self.tmp, "a"), name="A", platform="arduino",
                           board_id="uno", toolchain="arduino-cli")
@@ -122,6 +170,58 @@ class ManagerTests(TempCase):
         self.assertEqual(len(manager.list()), 5)
         self.assertEqual(manager.current().board_id, "generic-host")
         self.assertTrue(any(t == "projects" for t, _ in events))
+
+    def test_default_project_of_each_platform(self):
+        manager, _ = self.manager()
+        for platform in boards.PLATFORMS:
+            default = manager.default_for(platform)
+            board = boards.get(boards.DEFAULT_BOARDS[platform])
+            self.assertEqual((default["board_id"], default["toolchain"], default["reason"]),
+                             (board.id, board.toolchains[0], "default"), platform)
+            project = manager.create(default["name"], default["board_id"], default["toolchain"],
+                                     default["framework"], init_git=False)
+            self.assertEqual(project.platform, platform)
+        self.assertEqual(manager.default_for("stm32")["label"], "PlatformIO (Arduino)")
+        with self.assertRaises(ProjectError):
+            manager.default_for("no-such-platform")
+
+    def test_default_follows_a_connected_board_then_the_last_project(self):
+        manager, _ = self.manager()
+        manager.create("LED", "esp32-c5", "esp-idf", init_git=False)
+        manager.create("Blink", "uno", init_git=False)          # another platform: ignored
+        default = manager.default_for("esp32")
+        self.assertEqual((default["board_id"], default["toolchain"], default["framework"],
+                          default["reason"]), ("esp32-c5", "esp-idf", "espidf", "recent"))
+        self.assertEqual(default["name"], "ESP32-C5 project")
+        default = manager.default_for("esp32", connected=["uno", "esp32-s3"])
+        self.assertEqual((default["board_id"], default["toolchain"], default["reason"]),
+                         ("esp32-s3", "esp-idf", "connected"))
+        manager.create("Robot", "esp32-s3", "platformio", "arduino", init_git=False)
+        default = manager.default_for("esp32", connected=["esp32-c5"])
+        self.assertEqual((default["board_id"], default["toolchain"], default["framework"]),
+                         ("esp32-c5", "arduino-cli", "arduino"))   # the C5 has no PlatformIO
+
+    def test_a_new_project_never_starts_from_another_project(self):
+        """The owner's report (2026-11-30): a new project should not carry the previous
+        project's code. A default project holds only the starter files, whatever the
+        last project on that platform contains."""
+        manager, _ = self.manager()
+        old = manager.create("Weather Station", "esp32-c5", "arduino-cli", init_git=False)
+        big = "\n".join(f"int weather_{n}(void) {{ return {n}; }}" for n in range(1000))
+        with open(os.path.join(old.path, "weather.cpp"), "w") as handle:
+            handle.write(big + "\n")
+        with open(os.path.join(old.path, old.slug + ".ino"), "a") as handle:
+            handle.write("// weather station main loop\n")
+        default = manager.default_for("esp32")
+        new = manager.create(default["name"], default["board_id"], default["toolchain"],
+                             default["framework"], init_git=False)
+        self.assertNotEqual(new.id, old.id)               # its own AI conversation and backups
+        self.assertEqual(new.board_id, old.board_id)       # only the board came along
+        expected = set(templates.files_for(new))
+        self.assertEqual(set(files.walk_sources(new.path)), expected)
+        for rel in expected:
+            with open(os.path.join(new.path, rel), encoding="utf-8") as handle:
+                self.assertNotIn("weather", handle.read().lower(), rel)
 
     def test_create_refuses_bad_input(self):
         manager, _ = self.manager()

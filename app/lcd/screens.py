@@ -764,6 +764,8 @@ class AIMenuScreen(ListScreen):
             items.append(Item("New conversation", lambda: ui.push(ConfirmScreen(
                 ui, "AI menu", "Start over?", "Claude forgets this project's conversation.",
                 "Start over", lambda: studio.ai.clear_conversation(project))), kind="nav"))
+        # Something new starts in its own project (a small default project), not in this one.
+        items.append(Item("New project", lambda: ui.push(NewPlatformScreen(ui)), kind="nav"))
         items.append(Item("Claude account", lambda: ui.push(ClaudeSetupScreen(ui)), kind="nav"))
         items.append(Item("Back", ui.pop, kind="back"))
         return items
@@ -1362,29 +1364,38 @@ class NewBoardScreen(ListScreen):
     def __init__(self, ui, platform: str):
         super().__init__(ui)
         self.platform = platform
+        self._default: Optional[dict] = None     # worked out once per visit (reads projects)
 
-    def _connected(self) -> set:
-        """Board ids of the ESP32 chips esptool identified on connected boards."""
-        from ..hardware import usbids
-        found = set()
-        for device in (self.studio.devices.list() if self.studio.devices else []):
-            board = boards.for_esp_family(usbids.chip_family(device.chip)) if device.chip \
-                else None
-            if board is not None:
-                found.add(board.id)
-        return found
+    def enter(self):
+        super().enter()
+        self._default = None
+
+    def _connected(self) -> List[str]:
+        """Board ids of the connected boards mCode identified (USB ID or esptool)."""
+        return self.studio.devices.board_ids() if self.studio.devices else []
 
     def items(self):
         ui = self.ui
         connected = self._connected()
+        if self._default is None:
+            self._default = self.studio.projects.default_for(self.platform, connected)
+        default = self._default
+        tool = boards.TOOLCHAIN_NAMES.get(default["toolchain"], default["toolchain"])
+        out = [Item("Default project", lambda: self._create_default(default), select="create",
+                    subtitle=f"{default['board_name']} · {tool}")]
         listed = sorted(boards.for_platform(self.platform), key=lambda b: b.id not in connected)
-        out = [Item(b.name, lambda b=b: ui.push(NewFrameworkScreen(ui, b.id)), kind="nav",
-                    subtitle="connected now" if b.id in connected else
-                    (b.mcu if b.mcu != b.name else None),
-                    tone="success" if b.id in connected else "")
-               for b in listed]
+        out += [Item(b.name, lambda b=b: ui.push(NewFrameworkScreen(ui, b.id)), kind="nav",
+                     subtitle="connected now" if b.id in connected else
+                     (b.mcu if b.mcu != b.name else None),
+                     tone="success" if b.id in connected else "")
+                for b in listed]
         out.append(Item("Back", ui.pop, kind="back"))
         return out
+
+    def _create_default(self, default: dict) -> None:
+        """A fresh starter project for the platform's default board, named for it."""
+        self.ui.replace(CreatingScreen(self.ui, default["name"], default["board_id"],
+                                       default["toolchain"], default["framework"]))
 
 
 class NewFrameworkScreen(ListScreen):

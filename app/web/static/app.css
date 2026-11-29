@@ -151,6 +151,7 @@ body.no-bottom .bottom, body.no-bottom #bottom-gutter { display: none; }
 .msg.assistant { padding: 0 2px; }
 .msg.assistant.failed .answer { color: var(--err); }
 .msg.system { color: var(--muted); font-size: 12px; text-align: center; padding: 6px 10px; }
+.msg.system a { color: var(--accent); cursor: pointer; }
 .msg .meta { color: var(--faint); font-size: 11px; margin-top: 4px; }
 .msg pre { background: var(--editor); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; overflow: auto; font: 12px/1.4 var(--mono); }
 .msg code { font: 12px var(--mono); background: var(--surface-3); padding: 0 3px; border-radius: 3px; }
@@ -524,7 +525,7 @@ body.layout-phone .toast.ok { box-shadow: inset 4px 0 0 var(--ok), var(--shadow)
 .m-empty .m-btn { margin-top: 14px; flex: none; padding: 0 22px; }
 .m-proj { display: flex; gap: 12px; align-items: center; }
 .m-proj .plat { width: 42px; height: 42px; border-radius: 11px; display: grid; place-items: center; font: 700 13px var(--ui); color: #fff; flex: none; background: var(--accent); }
-.m-proj .plat.esp32 { background: #ff453a; } .m-proj .plat.arduino { background: #00979c; } .m-proj .plat.pico { background: #bf5af2; } .m-proj .plat.generic { background: #8e8e93; }
+.m-proj .plat.esp32 { background: #ff453a; } .m-proj .plat.arduino { background: #00979c; } .m-proj .plat.pico { background: #bf5af2; } .m-proj .plat.stm32 { background: #0a84ff; } .m-proj .plat.generic { background: #8e8e93; }
 .m-proj .more { border: 0; background: transparent; color: var(--accent); font-size: 22px; min-width: 44px; min-height: 44px; }
 .m-files .tree-row { min-height: 44px; font-size: 15.5px; padding-top: 8px; padding-bottom: 8px; }
 .m-files .tree-row + .tree-row { border-top: .5px solid var(--line); }

@@ -1,5 +1,39 @@
 # Changelog
 
+## [0.4.0] — 2026-11-30
+
+Default projects, and STM32.
+
+- **Default project for every platform.** *New project* → platform →
+  **Default project** creates a fresh starter project in two presses on the
+  LCD: a heartbeat on the serial port, the tool's layout, README and wiring
+  document, about 40 lines for Claude to read. Its board is a connected
+  board mCode has identified, else the board and tool of your last project
+  on that platform, else the usual board (ESP32 DevKit, Arduino Uno,
+  Raspberry Pi Pico, STM32 Nucleo-F401RE). Only the board and tool come
+  from the last project, never its files. The desktop and phone *New
+  project* open with the same default (an empty name takes the suggested
+  one), the dashboard has a button per platform, and `./run.sh cli new
+  --platform <platform>` does the same from a terminal.
+- **Starting something new from the AI Engineer.** An empty conversation
+  offers *Start a new project*, and the LCD's *AI menu* has *New project*,
+  so an unrelated idea does not make Claude read a big project first.
+- **STM32.** Nucleo-F401RE, F411RE, F446RE, L476RG and G431RB through
+  PlatformIO (Arduino framework, STM32duino). The Nucleo's ST-LINK is the
+  serial port and the uploader (OpenOCD); mCode recognises it, refuses it
+  for a non-STM32 project and explains the usual upload failures. The first
+  build downloads about 1.5 GB; uploading needs PlatformIO's udev rules once
+  (docs/TOOLCHAINS.md).
+- **Fixed:** the ESP32-H2 offered PlatformIO, whose official platform has no
+  H2 board (espressif32 8.0.0): those projects could not build. It now
+  offers the Arduino CLI and ESP-IDF. A suggested name for a Generic C/C++
+  project contained a slash and could not be used.
+
+Not verified: an upload to a real STM32 Nucleo, the udev rules and an STM32
+build on a Whisplay board (built and host-tested on the dev machine, aarch64);
+the LCD's *Default project* row on the Whisplay screen (tests and previews
+only); the phone layout of the wizard.
+
 ## [0.3.0] — 2026-11-28
 
 The AI Engineer now works like Claude Code's chat in VS Code.

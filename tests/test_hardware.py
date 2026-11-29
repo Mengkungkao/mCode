@@ -88,6 +88,24 @@ class DiscoveryTests(TempCase):
         self.assertEqual(device.chip, "ESP32-S3")
         self.assertIn("esptool", device.describe())
 
+    def test_stlink_names_an_stm32_but_no_board(self):
+        from app.hardware.devices import Device
+        manager, _ = self.manager()
+        device = Device(port="/dev/ttyACM7", vid="0483", pid="374b", driver="cdc_acm")
+        manager._identify(device)
+        self.assertEqual((device.kind, device.family, device.board_id), ("stlink", "stm32", ""))
+        self.assertIn("which STM32 board is not known", device.describe())
+
+    def test_board_ids_are_only_identified_boards(self):
+        from app.hardware.devices import Device
+        manager, _ = self.manager()
+        devices = [Device(port="/dev/a", board_id="uno"), Device(port="/dev/b", chip="ESP32-C5"),
+                   Device(port="/dev/c", kind="stlink", family="stm32"),
+                   Device(port="/dev/d", kind="native-esp", family="esp32"),
+                   Device(port="/dev/e", board_id="uno")]
+        manager.list = lambda: devices
+        self.assertEqual(manager.board_ids(), ["uno", "esp32-c5"])
+
     def test_hotplug_relevance(self):
         self.assertTrue(_relevant(b"add@/devices/x/tty/ttyUSB0\0ACTION=add\0SUBSYSTEM=tty\0"))
         self.assertFalse(_relevant(b"change@/devices/x/power_supply\0SUBSYSTEM=power_supply\0"))
@@ -194,6 +212,23 @@ class MatchTests(unittest.TestCase):
         self.assertEqual(match_device(self.project("uno"), native).level, "error")
         self.assertEqual(match_device(self.project("esp32-devkit"), native).level, "error")
         self.assertEqual(match_device(self.project("esp32-s3"), native).level, "warning")
+
+    def test_stlink_upload_failures_are_explained(self):
+        from app.hardware.upload import _upload_problem
+        self.assertIn("udev rules", _upload_problem(
+            "Error: libusb_open() failed with LIBUSB_ERROR_ACCESS\nError: open failed"))
+        self.assertIn("could not reach the STM32", _upload_problem(
+            "Error: init mode failed (unable to connect to the target)"))
+
+    def test_an_stlink_fits_only_stm32_projects(self):
+        stlink = self.device(vid="0483", pid="374b", kind="stlink", family="stm32")
+        check = match_device(self.project("nucleo-f446re"), stlink)
+        self.assertEqual((check.ok, check.level), (False, "warning"))    # which Nucleo: unknown
+        self.assertIn("Nucleo-F446RE", check.message)
+        for other in ("esp32-s3", "uno", "pico"):
+            self.assertEqual(match_device(self.project(other), stlink).level, "error", other)
+        uno = self.device(vid="2341", pid="0043", board_id="uno", kind="arduino", family="avr")
+        self.assertEqual(match_device(self.project("nucleo-f401re"), uno).level, "error")
 
 
 class SerialTests(TempCase):

@@ -83,7 +83,7 @@ core's `boards.txt`).
 | ESP32-C3 | ESP32-C3 | `esp32:esp32:esp32c3` | `esp32-c3-devkitm-1` (arduino, espidf) | `esp32c3` |
 | ESP32-C5 | ESP32-C5 | `esp32:esp32:esp32c5` | — (no C5 board in the official platform, checked 8.0.0) | `esp32c5` (ESP-IDF 5.5 or newer) |
 | ESP32-C6 | ESP32-C6 | `esp32:esp32:esp32c6` | `esp32-c6-devkitc-1` (espidf only) | `esp32c6` |
-| ESP32-H2 | ESP32-H2 | `esp32:esp32:esp32h2` | `esp32-h2-devkitm-1` (espidf only) | `esp32h2` |
+| ESP32-H2 | ESP32-H2 | `esp32:esp32:esp32h2` | — (no H2 board in the official platform, checked 8.0.0) | `esp32h2` |
 | Arduino Uno | ATmega328P | `arduino:avr:uno` | `uno` | — |
 | Arduino Mega 2560 | ATmega2560 | `arduino:avr:mega:cpu=atmega2560` | `megaatmega2560` | — |
 | Arduino Nano | ATmega328P | `arduino:avr:nano:cpu=atmega328` | `nanoatmega328new` | — |
@@ -93,6 +93,11 @@ core's `boards.txt`).
 | Arduino Due (programming port) | AT91SAM3X8E | `arduino:sam:arduino_due_x_dbg` | `due` | — |
 | Arduino Nano ESP32 | ESP32-S3 | `arduino:esp32:nano_nora` | `arduino_nano_esp32` | — |
 | Raspberry Pi Pico | RP2040 | `arduino:mbed_rp2040:pico` | `pico` | — |
+| Nucleo-F401RE | STM32F401RE | — | `nucleo_f401re` (arduino) | — |
+| Nucleo-F411RE | STM32F411RE | — | `nucleo_f411re` (arduino) | — |
+| Nucleo-F446RE | STM32F446RE | — | `nucleo_f446re` (arduino) | — |
+| Nucleo-L476RG | STM32L476RG | — | `nucleo_l476rg` (arduino) | — |
+| Nucleo-G431RB | STM32G431RB | — | `nucleo_g431rb` (arduino) | — |
 | Generic C/C++ | any | — | — | — (make) |
 
 Not claimed: every clone and third-party board. A clone that behaves like one
@@ -101,13 +106,59 @@ bootloader). Other boards supported by an installed core can be used by
 opening an existing project folder; they are not offered in the wizard.
 
 The official PlatformIO `espressif32` platform has no Arduino framework for
-the C6 and H2, so mCode offers the Arduino CLI (Espressif core 3.x) or ESP-IDF
-for those; it has no ESP32-C5 board at all (checked `espressif32` 8.0.0), so
-the C5 offers the Arduino CLI (Espressif core 3.3 or newer) or ESP-IDF. A
+the C6, so mCode offers the Arduino CLI (Espressif core 3.x) or ESP-IDF for
+it; it has no ESP32-C5 or ESP32-H2 board at all (checked `espressif32`
+8.0.0; mCode offered PlatformIO for the H2 until 0.4.0, which could not
+build), so those offer the Arduino CLI (Espressif core 3.3 or newer) or
+ESP-IDF. A
 real ESP32-C5 Arduino build (`esp32:esp32:esp32c5:CDCOnBoot=cdc`, core
 3.3.12, Arduino CLI 1.6.0) succeeded on the dev machine on 2026-11-27. Uploading to the Raspberry Pi Pico (UF2) and to the Nano ESP32
 (DFU) goes through the Arduino CLI's own upload tools; neither has been
 tested on hardware.
+
+### STM32
+
+STM32 projects are **Nucleo-64 boards through PlatformIO** (official
+`ststm32` platform, Arduino framework = the STM32duino core; board IDs
+checked against `ststm32` 20.0.0 on 2026-11-30, also by
+`tests/test_projects.py` whenever a PlatformIO platform is installed). One USB
+cable does everything: the Nucleo's on-board ST-LINK is the serial port
+(`Serial` is the ST-LINK's virtual COM port) and the uploader (PlatformIO's
+`stlink` protocol, OpenOCD). mCode recognises the ST-LINK's USB IDs
+(`0483:374b`, `0483:374e`, `0483:374f`, `0483:3753`, `0483:3754`) as "an
+STM32 Nucleo's ST-LINK", never as a particular Nucleo, so the flash check
+asks you to make sure it is the right board.
+
+The Arduino CLI's STM32 core is **not** offered: it uploads with
+STM32CubeProgrammer, which mCode does not install. Boards without an
+on-board ST-LINK (Blue Pill, Black Pill) are not in the catalogue yet: an
+ST-LINK V2 dongle has no serial port, and mCode's flash flow needs one.
+
+The first STM32 build downloads PlatformIO's ARM toolchain and the STM32duino
+core: **about 1.5 GB on disk** (toolchain 790 MB, STM32duino 690 MB,
+CMSIS 17 MB) plus OpenOCD (12 MB) at the first upload. The toolchain needs
+glibc 2.25 or newer.
+
+Uploading talks to the ST-LINK over raw USB, which the `dialout` group does
+not cover. Install the udev rules that come with PlatformIO once (they let
+every user open ST-LINK and other debug probes), then replug the board:
+
+```bash
+sudo cp <data>/tools/venv/lib/python3*/site-packages/platformio/assets/system/99-platformio-udev.rules /etc/udev/rules.d/
+sudo udevadm control --reload-rules && sudo udevadm trigger
+```
+
+Without them the upload fails with `LIBUSB_ERROR_ACCESS`, and mCode says
+so.
+
+Checked on the dev machine (Jetson, aarch64) on 2026-11-30 with PlatformIO
+6.2.0 and `ststm32` 20.0.0: mCode's default Nucleo-F401RE project, created
+with `./run.sh cli new --platform stm32`, built through mCode (`cli build`,
+13 s with the packages downloaded; the very first build with its downloads
+took 103 s; firmware 14 KB) and its host tests passed (`cli build --action
+test`); OpenOCD 0.12.0+dev from PlatformIO's registry runs on aarch64
+(`--version`). **Not run:** an upload to a real Nucleo, the udev rules on a
+board, and any STM32 build on a Whisplay board.
 
 ## What each action runs
 

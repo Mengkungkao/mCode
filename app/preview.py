@@ -303,6 +303,7 @@ def scenes(studio, ui) -> List[Tuple[str, Callable[[], None]]]:
     add("18-project-more", lambda: (reset(), push(s.ProjectMoreScreen(ui, project.id))))
     add("19-new-platform", lambda: (reset(), push(s.NewPlatformScreen(ui))))
     add("20-new-board", lambda: (reset(), push(s.NewBoardScreen(ui, "esp32"))))
+    add("20-new-board-stm32", lambda: (reset(), push(s.NewBoardScreen(ui, "stm32"))))
     add("21-new-framework", lambda: (reset(), push(s.NewFrameworkScreen(ui, "esp32-s3"))))
     add("22-new-name", lambda: (reset(), push(s.NewNameScreen(ui, "esp32-s3", "platformio",
                                                               "arduino"))))

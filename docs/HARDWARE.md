@@ -17,6 +17,7 @@ A port's **name never identifies a board**. What each kind of ID tells:
 | Espressif `303a:1001` | "ESP32 with built-in USB" | the chip's own USB-Serial/JTAG (S3, C3, C5, C6, H2): which ESP32 is unknown until identified |
 | Arduino `2341:0043` and the other official IDs | "Arduino Uno (by its USB ID)" | the ID names one board |
 | Raspberry Pi `2e8a:0005` / `000a` | "Raspberry Pi Pico" | |
+| ST-LINK `0483:374b` (V2-1), `374e`, `374f`, `3753`, `3754` (V3) | "ST-LINK/V2-1 (STM32 Nucleo): which STM32 board is not known" | every Nucleo has the same ST-LINK; the flash check asks you to make sure it is the project's Nucleo, and refuses it for a non-STM32 project |
 | anything else | the product string | |
 
 Board names from installed Arduino cores' `boards.txt` (vid/pid entries) are

@@ -131,7 +131,7 @@ function renderAI() {
   if (setup) { body.appendChild(setup); $("#ai-review").classList.add("hidden"); return; }
   if (S.ai.memory_warning) body.appendChild(h("div", {class: "msg system warn"}, S.ai.memory_warning));
   if (S.ai.auth && S.ai.auth.note) body.appendChild(h("div", {class: "msg system warn"}, S.ai.auth.note));
-  if (!S.conversation.length) body.appendChild(h("div", {class: "msg system"}, "Ask Claude to create firmware, explain code, fix the build, write tests or document the wiring. It works on this project's files. ", h("b", {}, modeShort()), " mode: " + MODE_INFO[currentMode()]));
+  if (!S.conversation.length) body.appendChild(h("div", {class: "msg system"}, "Ask Claude to create firmware, explain code, fix the build, write tests or document the wiring. It works on this project's files. ", h("b", {}, modeShort()), " mode: " + MODE_INFO[currentMode()] + " Something unrelated? ", h("a", {onclick: () => newProjectWizard(S.project.platform)}, "Start a new project"), ": it begins from a small default project, so Claude does not read this one first."));
   const working = !!liveTurn();
   S.conversation.forEach((m, i) => body.appendChild(m.role === "user" ? userMessage(m) : assistantMessage(m, i, working)));
   if (working) body.appendChild(liveMessage(S.turn));

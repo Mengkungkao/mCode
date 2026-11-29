@@ -690,6 +690,10 @@ def route(method: str, path: str, q: dict, handler):
             return studio.builds.install_tool(body.get("tool", "")).to_dict()
         if parts[1:2] == ["core"]:
             return studio.builds.install_core(body.get("core", "")).to_dict()
+    if head == "boards" and parts[1:2] == ["defaults"]:
+        connected = studio.devices.board_ids() if studio.devices else []
+        return {"defaults": {platform: studio.projects.default_for(platform, connected)
+                             for platform in boards.PLATFORMS}}
     if head == "boards":
         return {"platforms": boards.PLATFORMS, "toolchains": boards.TOOLCHAIN_NAMES,
                 "boards": [dict(b.to_dict(), options=studio.projects.options_for(b.id))
@@ -709,8 +713,11 @@ def route(method: str, path: str, q: dict, handler):
                                 if studio.projects.current() else None)}
         action = parts[1] if len(parts) > 1 else "create"
         if action == "create":
+            # No name: the suggested one ("ESP32-C5 project 2"), as on the LCD.
+            name = str(body.get("name") or "").strip() or \
+                studio.projects.suggest_name(body.get("board_id", ""))
             created = studio.projects.create(
-                body.get("name", ""), body.get("board_id", ""), body.get("toolchain", ""),
+                name, body.get("board_id", ""), body.get("toolchain", ""),
                 body.get("framework", ""), baud=int(body.get("baud") or 0),
                 usb_cdc_on_boot=bool(body.get("usb_cdc_on_boot")),
                 upload_speed=int(body.get("upload_speed") or 0),

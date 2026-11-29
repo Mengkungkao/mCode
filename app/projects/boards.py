@@ -12,10 +12,21 @@ which tool defines which board:
   official PlatformIO platform offers for it.
 * ``idf_target``: the ESP-IDF target (``idf.py set-target``).
 
+STM32 boards are Nucleo-64 boards through PlatformIO's official ``ststm32``
+platform (STM32duino core, board IDs checked against ststm32 20.0.0 on
+2026-11-30). Their on-board ST-LINK gives both the serial port and the
+upload (PlatformIO's ``stlink`` protocol, OpenOCD). The Arduino CLI's STM32
+core is not offered: it uploads with STM32CubeProgrammer, which mCode does
+not install.
+
+Every platform has a **default project** (:data:`DEFAULT_BOARDS`): the board
+and tool a new project on that platform starts with when the user takes the
+quick path (see ``ProjectManager.default_for``).
+
 A combination that is not listed is not offered: for instance the official
-PlatformIO ``espressif32`` platform has no Arduino framework for the C6 and
-H2, so those boards offer PlatformIO only with ESP-IDF, and it has no
-ESP32-C5 board at all (espressif32 8.0.0), so the C5 offers the Arduino CLI
+PlatformIO ``espressif32`` platform has no Arduino framework for the C6, so
+the C6 offers PlatformIO only with ESP-IDF, and it has no ESP32-C5 or
+ESP32-H2 board at all (espressif32 8.0.0), so those offer the Arduino CLI
 and ESP-IDF only.
 
 Pin maps and electrical limits are NOT part of this catalogue. mCode never
@@ -38,6 +49,7 @@ PLATFORMS = {
     "esp32": "ESP32",
     "arduino": "Arduino",
     "pico": "Raspberry Pi Pico",
+    "stm32": "STM32",
     "generic": "Generic C/C++",
 }
 
@@ -46,7 +58,7 @@ PLATFORMS = {
 class Board:
     id: str
     name: str
-    platform: str                    # esp32 | arduino | pico | generic
+    platform: str                    # esp32 | arduino | pico | stm32 | generic
     mcu: str
     arch: str                        # xtensa | riscv | avr | arm | host
     fqbn: str = ""
@@ -55,7 +67,7 @@ class Board:
     pio_platform: str = ""
     pio_frameworks: Tuple[str, ...] = ()
     idf_target: str = ""
-    flasher: str = ""                # esptool | avrdude | bossac | uf2 | none
+    flasher: str = ""                # esptool | avrdude | bossac | uf2 | dfu | stlink | none
     upload_speeds: Tuple[int, ...] = ()
     default_upload_speed: int = 0
     native_usb: bool = False         # the MCU itself has USB (no bridge chip needed)
@@ -98,6 +110,13 @@ class Board:
 
 
 ESP_SPEEDS = (115200, 230400, 460800, 921600)
+# The Nucleo's own ST-LINK (V2-1, V3E, V3): one USB ID for every Nucleo, so it
+# says "an STM32 Nucleo", never which one.
+NUCLEO_STLINK = ("0483:374b", "0483:374e", "0483:374f", "0483:3753", "0483:3754")
+NUCLEO_NOTES = ("One USB cable: the on-board ST-LINK is both the serial port (Serial is the "
+                "ST-LINK's virtual COM port) and the uploader (PlatformIO, OpenOCD; uploading "
+                "needs PlatformIO's udev rules once). Arduino framework through PlatformIO "
+                "(STM32duino); the first build downloads about 1.5 GB.")
 
 BOARDS: List[Board] = [
     # ---------------------------------------------------------------- ESP32
@@ -147,11 +166,11 @@ BOARDS: List[Board] = [
                 "offers ESP-IDF only."),
     Board("esp32-h2", "ESP32-H2", "esp32", "ESP32-H2", "riscv",
           fqbn="esp32:esp32:esp32h2", core="esp32:esp32",
-          pio_board="esp32-h2-devkitm-1", pio_platform="espressif32", pio_frameworks=("espidf",),
           idf_target="esp32h2", flasher="esptool", upload_speeds=ESP_SPEEDS,
           default_upload_speed=921600, native_usb=True, usb_ids=("303a:1001",),
-          notes="No Wi-Fi (802.15.4 and Bluetooth LE). PlatformIO's official platform offers "
-                "ESP-IDF only."),
+          notes="No Wi-Fi (802.15.4 and Bluetooth LE). Arduino through the Arduino CLI, or "
+                "ESP-IDF; PlatformIO's official platform has no ESP32-H2 board (checked "
+                "espressif32 8.0.0)."),
     # -------------------------------------------------------------- Arduino
     Board("uno", "Arduino Uno", "arduino", "ATmega328P", "avr",
           fqbn="arduino:avr:uno", core="arduino:avr",
@@ -198,6 +217,23 @@ BOARDS: List[Board] = [
           pio_board="pico", pio_platform="raspberrypi", pio_frameworks=("arduino",),
           flasher="uf2", native_usb=True, usb_ids=("2e8a:0005", "2e8a:000a"),
           notes="Uploads by copying a UF2 file; hold BOOTSEL while plugging in the first time."),
+    # ---------------------------------------------------------------- STM32
+    Board("nucleo-f401re", "Nucleo-F401RE", "stm32", "STM32F401RE", "arm",
+          pio_board="nucleo_f401re", pio_platform="ststm32", pio_frameworks=("arduino",),
+          flasher="stlink", usb_ids=NUCLEO_STLINK,
+          notes=NUCLEO_NOTES),
+    Board("nucleo-f411re", "Nucleo-F411RE", "stm32", "STM32F411RE", "arm",
+          pio_board="nucleo_f411re", pio_platform="ststm32", pio_frameworks=("arduino",),
+          flasher="stlink", usb_ids=NUCLEO_STLINK, notes=NUCLEO_NOTES),
+    Board("nucleo-f446re", "Nucleo-F446RE", "stm32", "STM32F446RE", "arm",
+          pio_board="nucleo_f446re", pio_platform="ststm32", pio_frameworks=("arduino",),
+          flasher="stlink", usb_ids=NUCLEO_STLINK, notes=NUCLEO_NOTES),
+    Board("nucleo-l476rg", "Nucleo-L476RG", "stm32", "STM32L476RG", "arm",
+          pio_board="nucleo_l476rg", pio_platform="ststm32", pio_frameworks=("arduino",),
+          flasher="stlink", usb_ids=NUCLEO_STLINK, notes=NUCLEO_NOTES),
+    Board("nucleo-g431rb", "Nucleo-G431RB", "stm32", "STM32G431RB", "arm",
+          pio_board="nucleo_g431rb", pio_platform="ststm32", pio_frameworks=("arduino",),
+          flasher="stlink", usb_ids=NUCLEO_STLINK, notes=NUCLEO_NOTES),
     # -------------------------------------------------------------- Generic
     Board("generic-host", "Generic C/C++ (Make)", "generic", "Any", "host",
           flasher="none",
@@ -206,6 +242,16 @@ BOARDS: List[Board] = [
 ]
 
 BY_ID: Dict[str, Board] = {b.id: b for b in BOARDS}
+
+# The default project of each platform: the board a quick new project starts with
+# when no connected board or earlier project of that platform says otherwise.
+DEFAULT_BOARDS: Dict[str, str] = {
+    "esp32": "esp32-devkit",
+    "arduino": "uno",
+    "pico": "pico",
+    "stm32": "nucleo-f401re",
+    "generic": "generic-host",
+}
 
 
 def get(board_id: str) -> Optional[Board]:

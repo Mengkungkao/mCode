@@ -13,7 +13,7 @@ import shutil
 import threading
 import time
 import uuid
-from typing import Callable, List, Optional
+from typing import Callable, Iterable, List, Optional
 
 from ..core.state import StateStore
 from ..paths import expand
@@ -164,7 +164,44 @@ class ProjectManager:
     def suggest_name(self, board_id: str) -> str:
         board = boards.get(board_id)
         base = f"{board.name if board else 'My'} project".replace("Arduino ", "")
+        # "Generic C/C++ (Make)": a name cannot hold a slash (model.valid_name).
+        base = re.sub(r"\s*[/\\]\s*", "-", base)
         return self.unique_name(base)
+
+    def default_for(self, platform: str, connected: Iterable[str] = ()) -> dict:
+        """The default project of a platform: board, tool, framework and a free name.
+
+        The board is, in this order: a connected board of that platform that mCode
+        has identified (``connected``: catalogue board ids, by USB ID or esptool),
+        the board of the most recent project on that platform, or the catalogue's
+        default (``boards.DEFAULT_BOARDS``). The tool is the recent project's when the
+        board offers it. Only those settings come from an earlier project, never its
+        files: a new project always starts from the starter files (templates.py).
+        """
+        if platform not in boards.DEFAULT_BOARDS:
+            raise ProjectError("Choose a platform from the list.")
+        recent = next((p for p in self.recent(RECENT_MAX)
+                       if p.platform == platform and p.board is not None), None)
+        board, reason = None, "default"
+        for board_id in connected:
+            candidate = boards.get(board_id)
+            if candidate is not None and candidate.platform == platform:
+                board, reason = candidate, "connected"
+                break
+        if board is None and recent is not None:
+            board, reason = recent.board, "recent"
+        if board is None:
+            board = boards.get(boards.DEFAULT_BOARDS[platform])
+        toolchain, framework = board.toolchains[0], ""
+        if recent is not None and recent.toolchain in board.toolchains:
+            toolchain = recent.toolchain
+            if recent.framework in board.frameworks(toolchain):
+                framework = recent.framework
+        framework = framework or board.frameworks(toolchain)[0]
+        return {"platform": platform, "board_id": board.id, "board_name": board.name,
+                "toolchain": toolchain, "framework": framework,
+                "label": _option_label(toolchain, framework),
+                "name": self.suggest_name(board.id), "reason": reason}
 
     def create(self, name: str, board_id: str, toolchain: str = "", framework: str = "",
                baud: int = 0, usb_cdc_on_boot: bool = False, upload_speed: int = 0,
@@ -374,9 +411,12 @@ class ProjectManager:
         return old or ""
 
 
+FRAMEWORK_NAMES = {"arduino": "Arduino", "espidf": "ESP-IDF"}
+
+
 def _option_label(toolchain: str, framework: str) -> str:
     if toolchain == PLATFORMIO:
-        return "PlatformIO (Arduino)" if framework == "arduino" else "PlatformIO (ESP-IDF)"
+        return f"PlatformIO ({FRAMEWORK_NAMES.get(framework, framework)})"
     if toolchain == ARDUINO_CLI:
         return "Arduino"
     if toolchain == ESP_IDF:

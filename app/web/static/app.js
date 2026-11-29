@@ -738,7 +738,7 @@ function renderDashboard() {
   d.appendChild(h("p", {class: "muted"}, "Create firmware with Claude, build it with the real toolchains, and flash it to your board."));
   const grid = h("div", {class: "dash-grid"});
   const newCard = h("div", {class: "card"}, h("h3", {}, "New project"), h("div", {class: "shortcuts"},
-    [["esp32", "ESP32", "ESP32 · S2 · S3 · C3 · C6 · H2"], ["arduino", "Arduino", "Uno · Mega · Nano · Leonardo…"], ["pico", "Raspberry Pi Pico", "RP2040"], ["generic", "Generic C/C++", "Makefile project"]]
+    [["esp32", "ESP32", "ESP32 · S2 · S3 · C3 · C5 · C6 · H2"], ["arduino", "Arduino", "Uno · Mega · Nano · Leonardo…"], ["pico", "Raspberry Pi Pico", "RP2040"], ["stm32", "STM32", "Nucleo F401RE · F446RE · L476RG…"], ["generic", "Generic C/C++", "Makefile project"]]
       .map(([p, t, s]) => h("div", {class: "shortcut", onclick: () => newProjectWizard(p)}, h("b", {}, t), h("span", {}, s)))));
   grid.appendChild(newCard);
   const recent = h("div", {class: "card"}, h("h3", {}, "Recent projects"));
@@ -954,23 +954,35 @@ function renderLogin() {
 }
 
 // ------------------------------------------------------------- new project
-function newProjectWizard(platform) {
+async function newProjectWizard(platform) {
   if (!S.boards) return;
-  const w = {platform: typeof platform === "string" ? platform : "esp32", board: null, option: null, name: "", baud: 115200, cdc: false};
+  // Each platform's default project: the board and tool a new project starts with
+  // (a connected board mCode identified, else the last project's, else the catalogue's).
+  let defaults = {};
+  try { defaults = (await GET("boards/defaults")).defaults || {}; } catch (e) { defaults = {}; }
+  const w = {platform: typeof platform === "string" ? platform : (S.project && S.boards.platforms[S.project.platform] ? S.project.platform : "esp32"), board: null, option: null, name: "", baud: 115200, cdc: false};
+  const useDefault = () => {
+    const d = defaults[w.platform];
+    w.board = d ? S.boards.boards.find((b) => b.id === d.board_id) || null : null;
+    w.option = d && w.board ? w.board.options.find((o) => o.toolchain === d.toolchain && o.framework === d.framework) || null : null;
+  };
+  useDefault();
   const box = h("div", {});
   const draw = () => {
     box.innerHTML = "";
     box.appendChild(h("h2", {}, "New project"));
-    box.appendChild(h("p", {class: "desc"}, "mCode generates the structure each toolchain expects. Board definitions come from the tools themselves."));
+    box.appendChild(h("p", {class: "desc"}, "Starts from a small default project for the board (a serial heartbeat), never from a copy of another project."));
     const form = h("div", {class: "form"});
     form.appendChild(h("span", {}, "Platform"));
-    form.appendChild(h("div", {class: "choices"}, Object.entries(S.boards.platforms).map(([k, v]) => h("div", {class: "choice" + (w.platform === k ? " active" : ""), onclick: () => { w.platform = k; w.board = null; w.option = null; draw(); }}, v))));
+    form.appendChild(h("div", {class: "choices"}, Object.entries(S.boards.platforms).map(([k, v]) => h("div", {class: "choice" + (w.platform === k ? " active" : ""), onclick: () => { w.platform = k; useDefault(); draw(); }}, v))));
     const boards = S.boards.boards.filter((b) => b.platform === w.platform);
     if (!w.board) w.board = boards[0];
     form.appendChild(h("span", {}, "Board"));
     const bsel = h("select", {}, boards.map((b) => h("option", {value: b.id, selected: w.board && b.id === w.board.id}, `${b.name} (${b.mcu})`)));
     bsel.addEventListener("change", () => { w.board = boards.find((b) => b.id === bsel.value); w.option = null; draw(); });
     form.appendChild(bsel);
+    const d = defaults[w.platform];
+    if (d && w.board && d.board_id === w.board.id && d.reason !== "default") form.appendChild(h("span", {class: "help"}, d.reason === "connected" ? "This board is connected now." : "The board of your last " + S.boards.platforms[w.platform] + " project (only the board and tool; its files are not copied)."));
     if (w.board && w.board.notes) form.appendChild(h("span", {class: "help"}, w.board.notes));
     const options = w.board ? w.board.options : [];
     if (!w.option) w.option = options[0];
@@ -981,7 +993,7 @@ function newProjectWizard(platform) {
       return h("div", {class: "choice" + (w.option === o ? " active" : ""), onclick: () => { w.option = o; draw(); }}, o.label, h("small", {class: tool && tool.found ? "ok" : "warn"}, tool && tool.found ? "installed" : "not installed"));
     })));
     form.appendChild(h("span", {}, "Name"));
-    const name = h("input", {value: w.name, placeholder: "e.g. ESP32 Robot"});
+    const name = h("input", {value: w.name, placeholder: w.board ? `${w.board.name.replace("Arduino ", "")} project` : "e.g. ESP32 Robot"});
     name.addEventListener("input", () => { w.name = name.value; });
     form.appendChild(name);
     form.appendChild(h("span", {}, "Serial baud"));
@@ -995,12 +1007,12 @@ function newProjectWizard(platform) {
       form.appendChild(h("label", {}, cdc, "Serial over the chip's own USB port (USB CDC on boot)"));
     }
     form.appendChild(h("span", {}, "Location"));
-    form.appendChild(h("span", {class: "muted"}, (S.state && S.state.project ? "" : "") + "Project folder from Settings (" + (S.settings["dev.projects_dir"] || "~/mcode-projects") + ")"));
+    form.appendChild(h("span", {class: "muted"}, "Project folder from Settings (" + (S.settings["dev.projects_dir"] || "~/mcode-projects") + ")"));
     box.appendChild(form);
     box.appendChild(h("div", {class: "buttons"}, h("button", {class: "btn", onclick: closeModal}, "Cancel"),
       h("button", {class: "btn primary", onclick: async () => {
         try {
-          const res = await POST("projects/create", {name: w.name, board_id: w.board.id, toolchain: w.option.toolchain, framework: w.option.framework, baud: w.baud, usb_cdc_on_boot: w.cdc});
+          const res = await POST("projects/create", {name: w.name.trim(), board_id: w.board.id, toolchain: w.option.toolchain, framework: w.option.framework, baud: w.baud, usb_cdc_on_boot: w.cdc});
           closeModal(); toast("Project ready: " + res.project.name, "ok");
           await loadProject(res.project.id); setView("explorer");
           const main = S.tree.find((e) => /\.(ino|cpp|c)$/.test(e.path) && !e.path.startsWith("test/"));

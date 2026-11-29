@@ -235,7 +235,7 @@ function renderMobileHome() {
   if (!activity.length) recent.appendChild(mRow({title: "Nothing built or flashed yet", sub: "Builds and uploads appear here."}));
   page.appendChild(recent);
 }
-function platformShort(p) { return {esp32: "ESP", arduino: "AVR", pico: "PICO", generic: "C"}[p] || (p || "?").slice(0, 3).toUpperCase(); }
+function platformShort(p) { return {esp32: "ESP", arduino: "AVR", pico: "PICO", stm32: "STM", generic: "C"}[p] || (p || "?").slice(0, 3).toUpperCase(); }
 function mRow({title, sub, value, dot, run, icon, danger, chevron}) {
   const row = h("div", {class: "m-row" + (run ? " tap" : "") + (danger ? " danger" : "")},
     icon ? h("span", {class: "icon", style: icon.color ? `background:${icon.color}` : null}, icon.text) : null,

@@ -9,7 +9,9 @@ Two kinds of entries:
 * **Native** IDs: the microcontroller itself (or the board's own USB chip
   with a vendor-specific ID) enumerates. Arduino's official IDs identify the
   board; Espressif's USB-Serial/JTAG ID (303a:1001) identifies "an ESP32
-  with built-in USB" (S3, C3, C6, H2...) but not which chip.
+  with built-in USB" (S3, C3, C6, H2...) but not which chip. ST's ST-LINK IDs
+  (``0483:374b`` and the V3 ones) identify "an STM32 Nucleo's ST-LINK", never
+  which Nucleo.
 
 Board names from the installed Arduino cores' boards.txt are added at run
 time (see boards.installed_fqbns), so a newly installed core teaches mCode
@@ -23,8 +25,8 @@ from typing import Dict, NamedTuple, Optional
 
 class UsbId(NamedTuple):
     name: str               # what to show
-    kind: str               # bridge | native-esp | arduino | pico | cdc
-    family: str = ""        # esp32 | avr | sam | rp2040 | ""
+    kind: str               # bridge | native-esp | arduino | pico | stlink | cdc
+    family: str = ""        # esp32 | avr | sam | rp2040 | stm32 | ""
     board: str = ""         # catalogue board id when the ID is board-specific
     bridge: str = ""        # bridge chip name
 
@@ -74,6 +76,12 @@ NATIVE: Dict[str, UsbId] = {
     "2e8a:0005": UsbId("Raspberry Pi Pico", "pico", "rp2040", board="pico"),
     "2e8a:000a": UsbId("Raspberry Pi Pico", "pico", "rp2040", board="pico"),
     "2e8a:00c0": UsbId("Raspberry Pi Pico (Arduino)", "pico", "rp2040", board="pico"),
+    # ST-LINK on STM32 Nucleo boards: the serial port is the ST-LINK's virtual COM port.
+    "0483:374b": UsbId("ST-LINK/V2-1 (STM32 Nucleo)", "stlink", "stm32"),
+    "0483:374e": UsbId("ST-LINK/V3E (STM32 Nucleo)", "stlink", "stm32"),
+    "0483:374f": UsbId("ST-LINK/V3 (STM32)", "stlink", "stm32"),
+    "0483:3753": UsbId("ST-LINK/V3 (STM32)", "stlink", "stm32"),
+    "0483:3754": UsbId("ST-LINK/V3 (STM32)", "stlink", "stm32"),
 }
 
 DRIVER_BRIDGES = {"cp210x": "CP210x", "ch341": "CH340/CH341", "ftdi_sio": "FTDI",

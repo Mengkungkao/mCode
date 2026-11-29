@@ -82,13 +82,40 @@ or libraries, or touch files outside the project. See
 (*Run tests*, *Rebuild*, *Clean*, *Back up now*, *Duplicate*, *Delete
 project*: deleting moves it to the project trash).
 
-**New project** has four steps: **Platform** (ESP32, Arduino, Raspberry Pi
-Pico, Generic C/C++) → **Board** → **Tool** (Arduino, PlatformIO with the
-Arduino or ESP-IDF framework, ESP-IDF; "not installed yet" marks tools to
-install) → **Name** (hold and say it, type it, or take the suggestion).
-*Creating project…* generates the layout the tool expects and says what is
-still missing (for example "Needs: ESP32 core (Espressif)" with an *Install*
-row).
+**New project** always starts from a small **default project** for the
+board: a heartbeat on the serial port every second (and a blinking
+`LED_BUILTIN` where the board's core defines one), the layout the tool
+expects, `README.md` and `docs/WIRING.md`. It never copies another project,
+so Claude starts on about 40 lines instead of reading an old project first.
+(*Duplicate* in a project's *More* menu is the one way to start from a copy.)
+
+The quick way is two presses: **Platform** (ESP32, Arduino, Raspberry Pi
+Pico, STM32, Generic C/C++) → **Default project**. Its row shows the board
+and tool it will use: a connected board mCode has identified (by its USB ID,
+or an ESP32 after *Identify chip*), otherwise the board and tool of your
+last project on that platform, otherwise the platform's usual board (ESP32
+DevKit, Arduino Uno, Raspberry Pi Pico, STM32 Nucleo-F401RE). Only the board
+and tool come from the last project, never its files. The name is suggested
+("ESP32-C5 project", then "ESP32-C5 project 2").
+
+To choose everything, pick a board below *Default project*: **Board** →
+**Tool** (Arduino, PlatformIO with the Arduino or ESP-IDF framework,
+ESP-IDF; "not installed yet" marks tools to install) → **Name** (hold and
+say it, type it, or take the suggestion). *Creating project…* generates the
+files and says what is still missing (for example "Needs: ESP32 core
+(Espressif)" with an *Install* row).
+
+The desktop IDE's and phone's *New project* opens with the same default
+(platform of the open project; the dashboard has one button per platform):
+*Create project* right away, or change the board, tool and name first. An
+empty name takes the suggested one. In the AI Engineer, an empty
+conversation offers *Start a new project*, and the LCD's *AI menu* has *New
+project*: ask for something unrelated there rather than in a big project.
+From a terminal: `./run.sh cli new --platform stm32` (or `--board ID`).
+
+STM32 means Nucleo-64 boards through PlatformIO: one USB cable for serial and
+upload, a first build that downloads about 1.5 GB, and udev rules to install
+once for uploading ([Toolchains](TOOLCHAINS.md#stm32)).
 
 **Board settings** works like the Arduino IDE's Tools menu. The top line
 says what is on the port ("ttyACM0: ESP32-C3 (not this board)" after
